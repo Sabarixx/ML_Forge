@@ -1,0 +1,11 @@
+venv/
+.env
+.env.*
+__pycache__/
+.pytest_cache/
+*.pyc
+*.db
+backend/storage/mlforge.db
+.DS_Store
+AGENTS.md
+frontend/design.txt

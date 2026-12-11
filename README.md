@@ -179,5 +179,5 @@ MLForge demonstrates a complete, deployed full-stack ML application — from sec
 
 ## 👤 Author
 
-**Sabarish** — B.Tech Computer Science, Sathyabama Institute of Science and Technology
-🔗 [GitHub](https://github.com/sabarixx)
+**Sabarish E** — B.E. Computer Science and Engineering, Sathyabama Institute of Science and Technology  
+🔗 [GitHub](https://github.com/Sabarixx) · Licensed under the [MIT License](LICENSE)
