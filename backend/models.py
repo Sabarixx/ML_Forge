@@ -1,95 +1,86 @@
-# models.py — SQLAlchemy table definitions
-#
-# WHY a separate models file?
-#   SQLAlchemy uses Python classes to represent database tables.
-#   Each class = one table. Each class attribute = one column.
-#   Keeping them here (separate from business logic) makes the
-#   schema easy to find and change.
-#
-# HOW it works:
-#   Every model class must:
-#     1. Inherit from Base (imported from database.py)
-#     2. Have a __tablename__ (the actual SQL table name)
-#     3. Have at least one Column marked as primary_key=True
-#
-# When main.py calls Base.metadata.create_all(engine), SQLAlchemy
-# reads all classes that inherit from Base and creates the matching
-# SQL tables in the database — IF they don't already exist.
-#
-# ─────────────────────────────────────────────────────────────────
-# Models in this file:
-#   • User    — stores registered accounts (email + hashed password)
-#
-# Future models to add:
-#   • Dataset — uploaded CSV files
-#   • MLModel — trained model metadata
-# ─────────────────────────────────────────────────────────────────
+"""SQLAlchemy ORM models for MLForge users, datasets, and ML experiments."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Integer, String, ForeignKey
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import relationship
 
 from database import Base
 
 
-# ── User model ────────────────────────────────────────────────────────────────
-#
-# This class maps to a table called "users" in mlforge.db.
-# Each instance of this class = one row in that table.
+def utc_now() -> datetime:
+    """Return timezone-aware UTC timestamp (replaces deprecated utcnow)."""
+    return datetime.now(timezone.utc)
+
 
 class User(Base):
+    """Registered platform user identified by a unique lowercase email."""
+
     __tablename__ = "users"
 
-    # ── id ────────────────────────────────────────────────────────────────────
-    # Integer: stored as a whole number (1, 2, 3, …).
-    # primary_key=True: uniquely identifies each row. No two users share an id.
-    # index=True: SQLite builds an internal lookup table for this column so
-    #   queries like "find user where id=5" run fast even with millions of rows.
     id = Column(Integer, primary_key=True, index=True)
-
-    # ── email ─────────────────────────────────────────────────────────────────
-    # String: stored as text.
-    # unique=True: the database itself rejects duplicate emails at the DB level,
-    #   not just at the Python level. This is the safest guarantee.
-    # nullable=False: the database will refuse to insert a row with no email.
-    # index=True: we'll frequently look users up by email (login, duplicate check)
-    #   so an index here makes those queries fast.
     email = Column(String, unique=True, nullable=False, index=True)
-
-    # ── hashed_password ───────────────────────────────────────────────────────
-    # WHY store a hash and NOT the real password?
-    #   If the database is ever leaked, attackers get gibberish instead of
-    #   real passwords. bcrypt hashes are designed to be slow to crack.
-    #   We NEVER store or log the plain-text password anywhere.
     hashed_password = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
-    # ── created_at ────────────────────────────────────────────────────────────
-    # DateTime: stores a date+time value.
-    # default=datetime.utcnow: when a new User row is inserted and no created_at
-    #   is given, SQLAlchemy calls datetime.utcnow() automatically and uses the
-    #   result. Note: we pass the FUNCTION (utcnow), not the RESULT (utcnow()).
-    #   If we wrote utcnow() with parentheses, every user would get the SAME
-    #   timestamp (the time the file was imported). Without parentheses, it's
-    #   called fresh for every new row.
-    created_at = Column(DateTime, default=datetime.utcnow)
+    datasets = relationship(
+        "Dataset", back_populates="owner", cascade="all, delete-orphan"
+    )
+    experiments = relationship(
+        "Experiment", back_populates="owner", cascade="all, delete-orphan"
+    )
 
-    def __repr__(self):
-        # __repr__ controls what Python shows when you print a User object.
-        # Useful for debugging. We intentionally exclude hashed_password.
+    def __repr__(self) -> str:
         return f"<User id={self.id} email={self.email!r}>"
+
+
 class Dataset(Base):
+    """Uploaded CSV dataset metadata owned by a specific user."""
+
     __tablename__ = "datasets"
 
-    id          = Column(Integer, primary_key=True, index=True)
-    owner_id    = Column(Integer, ForeignKey("users.id"), nullable=False)
-    filename    = Column(String, nullable=False)
-    upload_date = Column(DateTime, default=datetime.utcnow)
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    filename = Column(String, nullable=False)
+    original_filename = Column(String, nullable=True)
+    row_count = Column(Integer, nullable=True)
+    column_count = Column(Integer, nullable=True)
+    columns_json = Column(Text, nullable=True)
+    upload_date = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    owner = relationship("User", back_populates="datasets")
+    experiments = relationship(
+        "Experiment", back_populates="dataset", cascade="all, delete-orphan"
+    )
+
+    def __repr__(self) -> str:
+        return f"<Dataset id={self.id} name={self.original_filename or self.filename!r}>"
+
+
 class Experiment(Base):
+    """Recorded ML training run comparing candidate scikit-learn pipelines."""
+
     __tablename__ = "experiments"
 
-    id              = Column(Integer, primary_key=True, index=True)
-    owner_id        = Column(Integer, ForeignKey("users.id"), nullable=False)
-    dataset_id      = Column(Integer, ForeignKey("datasets.id"), nullable=False)
-    target_column   = Column(String, nullable=False)
-    results         = Column(String, nullable=False)  # JSON string of all 4 model scores
-    created_at      = Column(DateTime, default=datetime.utcnow)
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dataset_id = Column(
+        Integer, ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    target_column = Column(String, nullable=False)
+    task_type = Column(String, nullable=True, default="classification")
+    best_model = Column(String, nullable=True)
+    results = Column(Text, nullable=False)
+    metadata_json = Column(Text, nullable=True)
+    model_path = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    owner = relationship("User", back_populates="experiments")
+    dataset = relationship("Dataset", back_populates="experiments")
+
+    def __repr__(self) -> str:
+        return f"<Experiment id={self.id} target={self.target_column!r} task={self.task_type!r}>"

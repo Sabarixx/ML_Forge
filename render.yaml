@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: mlforge-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "1440"
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: ALLOWED_ORIGINS
+        value: https://agent-6a3821c0f88d11--symphonious-phoenix-b11977.netlify.app

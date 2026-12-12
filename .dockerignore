@@ -1,6 +1,13 @@
+.venv/
 venv/
 .git/
+.github/
 __pycache__/
 .pytest_cache/
+backend/tests/
+backend/storage/*.db
+backend/storage/datasets/*.csv
+backend/storage/models/*.joblib
 .env
+.env.*
 *.db

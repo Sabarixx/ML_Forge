@@ -1,11 +1,27 @@
+# Environments & Secrets
+.venv/
 venv/
 .env
 .env.*
+!backend/.env.example
+
+# Python caches & Test artifacts
 __pycache__/
+*.py[cod]
+*.pyo
 .pytest_cache/
-*.pyc
+.ruff_cache/
+
+# Local SQLite DB & User Uploads / Trained Artifacts
 *.db
-backend/storage/mlforge.db
+backend/storage/*.db
+backend/storage/datasets/*
+!backend/storage/datasets/.gitkeep
+backend/storage/models/*
+!backend/storage/models/.gitkeep
+
+# OS & Scratch Files
 .DS_Store
+Thumbs.db
 AGENTS.md
 frontend/design.txt

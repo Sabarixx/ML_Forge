@@ -1,183 +1,149 @@
-# ⚒️ MLForge — ML Experimentation Platform
+# MLForge — Full-Stack Machine Learning Experimentation Platform
 
-## 🔍 Overview
+**MLForge** is an end-to-end machine learning experimentation workbench where users upload tabular CSV datasets, inspect inferred schemas and sample rows, benchmark four candidate scikit-learn pipelines simultaneously across **Classification** or **Regression**, compare metrics and feature importances visually, and run live single-row predictions against the persisted winning pipeline.
 
-**MLForge** is a full-stack machine learning experimentation platform — upload a dataset, train multiple ML algorithms simultaneously, and compare their performance through an interactive dashboard.
-
-Built to demonstrate full-stack engineering skills alongside applied ML — from authentication and database design to model training pipelines and live data visualization.
-
-🔗 **Live Demo:** [https://agent-6a3821c0f88d11--symphonious-phoenix-b11977.netlify.app/signup]
-
-🔗 **API Docs:** https://ml-forge.onrender.com/docs
+- **Live Web App:** [MLForge Workspace](https://ml-forge.onrender.com/app/)
+- **Live API Docs:** [Swagger UI](https://ml-forge.onrender.com/docs)
 
 ---
 
-## 🎯 Objectives
+## Core Capabilities
 
-- 🔐 Build secure, JWT-based user authentication from scratch
-- 📊 Allow users to upload their own datasets and see instant stats
-- ⚙️ Train multiple ML algorithms simultaneously on the same data
-- 📈 Visually compare model performance through tables and charts
-- 🗄️ Persist experiment history per user
-- 🚀 Deploy a real, fully working full-stack app — not just a local demo
-
----
-
-## 🛠️ Technologies Used
-
-### 💻 Programming Languages
-- Python
-- JavaScript, HTML, CSS
-
-### ⚙️ Backend Framework
-- FastAPI
-- Uvicorn
-- SQLAlchemy + SQLite
-
-### 🤖 Machine Learning
-- scikit-learn (Logistic Regression, Decision Tree, Random Forest, KNN)
-- pandas
-
-### 🔐 Auth & Security
-- python-jose (JWT tokens)
-- passlib + bcrypt (password hashing)
-
-### 🎨 Frontend
-- Vanilla HTML/CSS/JavaScript
-- Chart.js (results visualization)
-
-### ☁️ Deployment
-- Render (backend)
-- Netlify (frontend)
+- **Authentication & Security:** JWT Bearer authentication (HS256), bcrypt password hashing with 8–72 char bounds, Swagger OAuth2 password flow (`/auth/token`) alongside JSON login (`/auth/login`), explicit CORS origin allowlisting, sliding-window rate limiting, and browser security headers.
+- **CSV Upload & Schema Inspector:** Streaming size-bounded uploads (10 MB default), path-traversal sanitization, orphan cleanup on malformed CSVs, column dtype & null detection, task inference per column, and 8-row sample previews.
+- **Leak-Free ML Pipeline (`scikit-learn`):**
+  - Splits train/test data *before* fitting any transformers (`Pipeline` + `ColumnTransformer`).
+  - Automatic detection of Classification vs. Regression (plus manual override).
+  - Median imputation + `StandardScaler` on numeric features; mode imputation + `OneHotEncoder(handle_unknown="ignore")` on categoricals; automatic datetime expansion and identifier exclusion.
+  - Evaluates **Logistic Regression / Ridge**, **Decision Tree**, **Random Forest**, and **KNN** with Stratified/K-Fold cross-validation, runtime tracking, and Random Forest feature importances.
+- **Model Persistence & Live Inference:** Saves the winning refitted `Pipeline` via `joblib` and powers dynamic single-row predictions with class probabilities (`POST /experiments/{id}/predict`).
+- **Interactive Vanilla Workspace:** Accessible responsive HTML/CSS/JS frontend with drag-and-drop CSV upload, dynamic target selector, grouped Chart.js benchmarks, experiment history persistence, inline delete confirmations, and XSS-safe DOM updates.
 
 ---
 
-## 🏗️ System Architecture
+## Tech Stack
 
-MLForge follows a clean **client → API → database/ML pipeline** architecture.
-
-**Flow:**
-User uploads CSV → Backend parses & stores it → User selects target column → Backend trains 4 models → Results saved & returned → Dashboard renders table + chart
-
-**Detailed Steps:**
-1. 🔐 User signs up / logs in → receives a JWT token
-2. 📤 User uploads a CSV → backend parses it with pandas, extracts row/column/missing-value stats
-3. 🗄️ Dataset metadata is saved to the database, file stored on disk
-4. ⚙️ User selects a dataset + target column → clicks "Train All Models"
-5. 🧹 Backend auto-cleans the data (drops missing values, encodes categorical columns)
-6. 🤖 Trains Logistic Regression, Decision Tree, Random Forest, and KNN on an 80/20 split
-7. 📊 Accuracy, precision, and recall for all 4 models returned and displayed
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend API** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2.0 |
+| **Database & Storage** | SQLite (with FK cascades & additive schema migration) / PostgreSQL via `DATABASE_URL`, `joblib` artifacts |
+| **Machine Learning** | scikit-learn (`Pipeline`, `ColumnTransformer`), pandas, NumPy |
+| **Security & Auth** | `python-jose` (HS256 JWT), `passlib` + `bcrypt`, per-IP sliding-window rate limiting |
+| **Frontend** | Vanilla HTML5, CSS3, ES6+ JavaScript, Chart.js |
+| **DevOps & CI** | Docker, Render Blueprint (`render.yaml`), GitHub Actions (`pytest` + Node JS syntax checks) |
 
 ---
 
-## 📂 Project Folder Structure
+## Project Structure
 
-| Path | Purpose |
-|---|---|
-| `backend/main.py` | FastAPI entry point, CORS, router wiring |
-| `backend/database.py` | SQLAlchemy engine & session setup |
-| `backend/models.py` | `User`, `Dataset`, `Experiment` tables |
-| `backend/config.py` | Environment variable handling |
-| `backend/routers/auth_routes.py` | Signup, login, JWT verification |
-| `backend/routers/datasets_routes.py` | Upload & list datasets |
-| `backend/routers/experiment_routes.py` | Train models, list experiments |
-| `backend/ml/trainer.py` | Model training & evaluation logic |
-| `frontend/index.html` | Login page |
-| `frontend/signup.html` | Signup page |
-| `frontend/dashboard.html` | Main dashboard (upload, train, results) |
-| `frontend/js/api.js` | Centralized fetch wrapper with JWT handling |
-| `frontend/js/auth.js` | Login/signup form logic |
-| `frontend/js/dashboard.js` | Upload, training, and results rendering |
-
----
-
-## ⚙️ Installation and Setup Guidelines
-
-### 📌 Prerequisites
-- Python 3.11+
-- A modern web browser
-- Basic familiarity with running a local server
-
-### 🔧 Backend Setup
-Once running:
-- 🌐 Swagger UI: `http://127.0.0.1:8000/docs`
-
-### 🖥️ Running the Frontend
-Open `frontend/index.html` directly in a browser, or serve it with any static file server.
+```text
+ML_Forge/
+├── backend/
+│   ├── main.py                     # FastAPI entry point, CORS, lifespan, security headers
+│   ├── config.py                   # Centralized settings, path anchoring, fail-fast prod secret check
+│   ├── database.py                 # Engine, SQLite FK PRAGMA, idempotent additive migrations
+│   ├── models.py                   # User, Dataset, Experiment ORM models with cascade FKs
+│   ├── schemas.py                  # Pydantic v2 request/response contracts
+│   ├── rate_limit.py               # Sliding-window per-IP rate limiter
+│   ├── ml/trainer.py               # Leak-free ColumnTransformer + 4-model benchmark + joblib inference
+│   ├── routers/
+│   │   ├── auth_routes.py          # /auth/signup, /auth/login, /auth/token, /auth/me
+│   │   ├── datasets_routes.py      # /datasets/upload, /datasets/, /datasets/{id}/preview, DELETE
+│   │   └── experiment_routes.py    # /experiments/train, /experiments/, /{id}, /{id}/predict, DELETE
+│   ├── tests/                      # Automated pytest suite
+│   ├── .env.example                # Non-secret environment variable template
+│   ├── pyproject.toml              # Pytest configuration
+│   ├── requirements.txt            # Clean UTF-8 runtime dependencies
+│   └── requirements-dev.txt        # Test dependencies (pytest, httpx)
+├── frontend/
+│   ├── index.html                  # Sign-in page
+│   ├── signup.html                 # Registration page
+│   ├── dashboard.html              # Workspace dashboard
+│   ├── favicon.svg                 # Brand icon
+│   ├── css/style.css               # Responsive design system
+│   └── js/                         # api.js, auth.js, dashboard.js
+├── Dockerfile
+├── render.yaml
+└── .github/workflows/ci.yml
+```
 
 ---
 
-## 🔌 API Reference
+## Local Development Setup
 
-### 🔐 Auth
-| Endpoint | Method | Description |
-|---|---|---|
-| `/auth/signup` | POST | Create account, returns JWT token |
-| `/auth/login` | POST | Authenticate, returns JWT token |
+### Prerequisites
+- Python **3.11+**
+- Optional: Docker or Node.js for static JS syntax checks
 
-### 📊 Datasets
-| Endpoint | Method | Description |
-|---|---|---|
-| `/datasets/upload` | POST | Upload a CSV, returns row/column/missing-value stats |
-| `/datasets/` | GET | List the logged-in user's uploaded datasets |
+### 1. Backend Setup
 
-### ⚙️ Experiments
-| Endpoint | Method | Description |
-|---|---|---|
-| `/experiments/train` | POST | Train all 4 models on a chosen dataset + target column |
-| `/experiments/` | GET | List the logged-in user's past experiments |
+```bash
+cd backend
+python -m venv .venv
 
----
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
 
-## 🐛 Key Engineering Challenges Solved
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env
+# Edit backend/.env and set a strong random SECRET_KEY
 
-- 🔐 **CORS blocking signup/login** — diagnosed via browser console (`405 Method Not Allowed` on `OPTIONS`), fixed by adding `CORSMiddleware` to the FastAPI app
-- 🧹 **"Could not convert string to float" training error** — fixed by forcing pandas to create true independent copies (`.copy()`) before encoding categorical columns, since in-place edits on dataframe views were silently failing
-- 💥 **Frontend crash on signup page** — `auth.js` was attaching a listener to a `loginForm` element that didn't exist on the signup page; fixed with null-checks before attaching event listeners
-- 🐍 **PowerShell + curl quoting issues** — switched to PowerShell's native `Invoke-RestMethod` for reliable JSON API testing instead of fighting `curl.exe`'s quote escaping
+uvicorn main:app --reload --port 8000
+```
 
----
+Interactive Swagger docs are served at `http://127.0.0.1:8000/docs`.
 
-## 🧩 Developer Guidance & Improvements
+### 2. Frontend Setup
 
-### 📖 Understanding the Project
-- Start with `backend/main.py` to see how everything is wired together
-- Follow `backend/ml/trainer.py` to understand the actual training/evaluation logic
-- Trace a request from `frontend/js/dashboard.js` → `api.js` → backend routes to see the full flow
+Serve the `frontend/` directory with any static web server (avoid `file://` for clean CORS):
 
-### 🚀 Improvement Ideas
-- 🎯 Add a prediction endpoint — use a trained model to predict on new user-provided input
-- 🗄️ Switch from SQLite to PostgreSQL for persistent production storage
-- 📈 Add more algorithms and hyperparameter tuning options
-- 🔁 Add experiment history view on the dashboard (not just the latest run)
+```bash
+cd frontend
+python -m http.server 5500
+```
 
----
+Open `http://127.0.0.1:5500/index.html`. On `localhost` / `127.0.0.1`, `frontend/js/api.js` automatically targets `http://127.0.0.1:8000`.
 
-## 🔮 Future Scope
+### 3. Running Tests
 
-- 🎯 Live prediction interface
-- 📊 Support for regression tasks, not just classification
-- 🗄️ Persistent cloud database
-- 👥 Multi-user collaboration on shared datasets
-- 📱 Responsive mobile-first redesign
+```bash
+cd backend
+pytest -v
+```
+
+### 4. Docker
+
+```bash
+docker build -t mlforge-api .
+docker run --rm -p 8000:8000 -e ENVIRONMENT=production -e SECRET_KEY="$(openssl rand -hex 32)" mlforge-api
+```
 
 ---
 
-## 🌍 Real-World Applications
+## API Reference
 
-- 🎓 Educational tool for understanding model comparison
-- 🧪 Rapid prototyping for choosing a baseline ML algorithm
-- 💼 Portfolio demonstration of full-stack + ML engineering skills
+| Group | Method & Path | Description |
+| :--- | :--- | :--- |
+| **Health** | `GET /` | Service health check |
+| **Auth** | `POST /auth/signup` | Create user (min 8-char password) and issue JWT |
+| **Auth** | `POST /auth/login` | JSON authentication returning Bearer token |
+| **Auth** | `POST /auth/token` | OAuth2 form endpoint backing Swagger UI Authorize |
+| **Auth** | `GET /auth/me` | Fetch authenticated user profile |
+| **Datasets** | `POST /datasets/upload` | Validate & store CSV (`<= 10 MB`), return schema stats |
+| **Datasets** | `GET /datasets/` | List owned datasets |
+| **Datasets** | `GET /datasets/{id}/preview` | Inspect dtypes, nulls, task suggestions, sample rows |
+| **Datasets** | `DELETE /datasets/{id}` | Remove dataset, CSV file, and cascade experiment models |
+| **Experiments** | `POST /experiments/train` | Train 4 pipelines (Classification or Regression) + save winner |
+| **Experiments** | `GET /experiments/` | List experiment history |
+| **Experiments** | `GET /experiments/{id}` | Fetch saved experiment metrics, importances, and specs |
+| **Experiments** | `POST /experiments/{id}/predict` | Run live single-row inference with persisted winning pipeline |
+| **Experiments** | `DELETE /experiments/{id}` | Delete experiment record and model `.joblib` artifact |
 
 ---
 
-## ✅ Conclusion
+## Author
 
-MLForge demonstrates a complete, deployed full-stack ML application — from secure authentication and a real data pipeline to multi-model training and live result visualization. Built end-to-end, including learning JavaScript fundamentals from scratch during the project, and deployed live on Render and Netlify.
-
----
-
-## 👤 Author
-
-**Sabarish E** — B.E. Computer Science and Engineering, Sathyabama Institute of Science and Technology  
-🔗 [GitHub](https://github.com/Sabarixx) · Licensed under the [MIT License](LICENSE)
+**Sabarish E** — B.E. Computer Science and Engineering, Sathyabama Institute of Science and Technology
+[GitHub](https://github.com/Sabarixx) · Licensed under the [MIT License](LICENSE)
